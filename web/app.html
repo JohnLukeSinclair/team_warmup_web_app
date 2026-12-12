@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#163d37"><title>Dayfold · Personal lists</title><link rel="icon" href="/mark.svg" type="image/svg+xml"><link rel="stylesheet" href="/style.css"><script src="/client.js" defer></script></head>
+<body data-page="app"><header class="mast"><span class="brand"><span class="logo" aria-hidden="true"></span>Dayfold</span><span class="mast-label">Personal task notebook</span><button class="signout" id="signout">Sign out</button></header>
+<main class="workspace"><aside class="sidebar"><div class="side-top"><h2>My lists</h2><button type="button" class="new-icon" id="new-list" aria-label="Create a list" title="Create a list">+</button></div><nav aria-label="My lists" id="list-nav"></nav><div class="account"><span class="logo small" aria-hidden="true"></span><div><small>Signed in as</small><span id="user-email"></span></div></div></aside>
+<section class="desk"><div class="dateline"><span class="section-mark" aria-hidden="true"></span><time id="today"></time></div>
+<p role="alert" id="work-error" class="error" hidden></p><button id="retry" hidden class="secondary">Try again</button>
+<div id="loading" role="status" class="loading">Opening your notebook…</div>
+<div id="empty" class="empty" hidden><h1>Your first list</h1><p>Give your list a name, then add the first item.</p><button id="first-list" class="primary">Create a list</button></div>
+<div id="active-list" hidden><div class="title-row"><h1 id="list-name"></h1><div class="actions"><button id="rename-list" class="quiet">Rename</button><button id="delete-list" class="quiet danger-text">Delete list</button></div></div>
+<div class="progress-line"><span id="summary"></span><progress id="progress" value="0" max="1" aria-label="Items completed"></progress></div>
+<form id="add-item" class="add-form"><label class="sr-only" for="item-text">New item text</label><input id="item-text" placeholder="Add an item…" maxlength="300" required><button class="primary" type="submit">Add item</button></form>
+<div id="items"></div></div><p id="notice" class="sr-only" role="status"></p></section></main>
+<dialog id="entry-dialog" aria-labelledby="dialog-title"><form id="dialog-form"><h2 id="dialog-title"></h2><p id="dialog-detail" class="hint" hidden></p><div id="dialog-field"><label for="dialog-input" id="dialog-label"></label><input id="dialog-input" required></div><p role="alert" id="dialog-error" class="error" hidden></p><div class="dialog-buttons"><button type="button" id="cancel" class="secondary">Cancel</button><button id="dialog-save" class="primary">Save</button></div></form></dialog></body></html>

@@ -1,0 +1,16 @@
+{
+  "name": "dayfold",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Personal lists with a persistent, private task workspace.",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test tests/app.test.mjs",
+    "build": "node scripts/build.mjs",
+    "seed:judge": "node scripts/seed-judge.mjs"
+  }
+}

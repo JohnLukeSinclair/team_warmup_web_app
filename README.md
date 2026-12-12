@@ -1,0 +1,33 @@
+# Dayfold
+
+Dayfold is a personal task notebook. Sign up with an email address, create a named list and add items. Tick an item to move it to Done. Each list shows its open item count. Accounts can rename lists, edit items, reopen completed work and confirm deletions.
+
+**Source repository** · [JohnLukeSinclair/team_warmup_web_app](https://github.com/JohnLukeSinclair/team_warmup_web_app)
+
+**Hosting status** · Prepared for Cloudflare Workers and D1. A public deployment is pending. The judge credentials in the private ZIP apply to the included local database.
+
+## Run locally
+
+Install Node.js 24 LTS. Extract the ZIP and open a terminal in the folder containing `server.mjs`. From a Git clone, use the repository root.
+
+```sh
+node server.mjs
+```
+
+Open http://127.0.0.1:3000. Press Ctrl+C in the terminal to stop. The local app uses Node's built in SQLite support and requires no package installation. Data persists in `data/dayfold.sqlite`. A new clone starts with an empty database. The private ZIP includes a prepared judge account with two open items and one completed item.
+
+## Test and host
+
+* Run `node --test tests/app.test.mjs` to execute the server and database acceptance tests.
+* Follow [LOCAL_TESTING.md](LOCAL_TESTING.md) for the judge login, browser checks and the optional Chromium test.
+* Follow [HOSTING.md](HOSTING.md) to create a managed database, publish the app over HTTPS, seed a separate hosted judge account and verify the public URL.
+
+## Stack and data
+
+The interface uses HTML, CSS and browser JavaScript. The same request handler runs in a Node.js HTTP server locally and as a Cloudflare Worker in production. The local SQLite database and hosted D1 database use the same SQL schema.
+
+The server stores salted PBKDF2 password hashes and hashes of random session tokens. Sessions last up to seven days. Logging out revokes the current session. The server checks ownership when it reads or changes a list or item. Hosted session cookies use Secure, HttpOnly and SameSite=Lax. Mutating requests require the application origin and JSON content.
+
+## Known limits
+
+The local server listens on loopback for development. Use the hosted deployment for access from another device. Changes made in another browser appear when the list is reopened or the page is refreshed. Email serves as a login identifier. Email verification and password recovery are outside this version.
