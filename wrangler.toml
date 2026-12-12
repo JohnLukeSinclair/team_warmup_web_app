@@ -1,0 +1,13 @@
+name = "dayfold-task-notebook"
+main = "dist/server/index.js"
+compatibility_date = "2025-12-01"
+workers_dev = true
+
+[build]
+command = "node scripts/build.mjs"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "dayfold-db"
+database_id = "c212f941-2a91-47f4-b7b5-811518232cf8"
+migrations_dir = "drizzle"
