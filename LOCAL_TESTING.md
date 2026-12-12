@@ -26,7 +26,7 @@ npx playwright install chromium
 node tests/browser.mjs
 ```
 
-On a Linux machine missing Chromium system libraries, use `npx playwright install --with-deps chromium`. The browser suite creates its own temporary accounts and tests the sign in and list flows at desktop and phone widths.
+On a Linux machine missing Chromium system libraries, use `npx playwright install --with-deps chromium`. To use an installed Chromium browser, set the optional environment variable `DAYFOLD_CHROMIUM` to its executable path. The browser suite creates its own temporary accounts and tests the sign in and list flows at desktop and phone widths.
 
 ## Manual acceptance checks
 

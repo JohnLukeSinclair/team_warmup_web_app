@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
-import { chromium } from "playwright";
+import { createRequire } from "node:module";
 import { localServer } from "../server.mjs";
 import { seedJudge } from "../scripts/seed-judge.mjs";
+
+const { chromium } = createRequire(import.meta.url)("playwright");
 
 const app=await localServer({filename:":memory:",port:0});
 let browser;
 try {
-  browser=await chromium.launch();
+  browser=await chromium.launch({executablePath:process.env.DAYFOLD_CHROMIUM || undefined});
   const page=await browser.newPage({viewport:{width:1280,height:800}});
   const failures=[]; page.on("pageerror",err=>failures.push(err.message));
   const judge=await seedJudge(app.origin);

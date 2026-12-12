@@ -182,7 +182,7 @@ export function createApp(assets) {
       if (asset && Object.hasOwn(assets,path) && request.method === "GET") {
         response = new Response(asset.text, { headers: { "Content-Type": asset.type } });
       } else if (path === "/health" && request.method === "GET") {
-        await env.DB.prepare("SELECT 1 AS ok").first();
+        await env.DB.prepare("SELECT id FROM accounts LIMIT 1").first();
         response = json({ ok: true });
       } else if (request.method === "POST" && ["/api/login","/api/signup"].includes(path)) {
         response = await authenticate(request,env.DB,cookie,path.slice(5),env.CLIENT_IP || request.headers.get("CF-Connecting-IP") || "local");
