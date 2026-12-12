@@ -4,7 +4,9 @@ Dayfold is a personal task notebook. Sign up with an email address, create a nam
 
 **Source repository** · [JohnLukeSinclair/team_warmup_web_app](https://github.com/JohnLukeSinclair/team_warmup_web_app)
 
-**Hosting status** · Prepared for Cloudflare Workers and D1. A public deployment is pending. The judge credentials in the private ZIP apply to the included local database.
+**Live app** · [Open Dayfold](https://dayfold-task-notebook.johnlukesinclair.workers.dev)
+
+Dayfold runs on Cloudflare Workers with a D1 database. In the private ZIP, `HOSTED_JUDGE_ACCOUNT.txt` opens the public demo and `JUDGE_ACCOUNT.txt` opens the local demo. Both include a **Team handover** list with two open items and one completed item.
 
 ## Run locally
 
