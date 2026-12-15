@@ -40,16 +40,28 @@ On macOS or Linux run:
 cp wrangler.example.toml wrangler.toml
 ```
 
-Open `wrangler.toml` and replace `REPLACE_WITH_YOUR_D1_DATABASE_ID` with the ID from step 2. Keep the binding name `DB`. Choose an unused Worker name in your account if `dayfold-task-notebook-team-diagnosis-innovation` is already in use. Wrangler handles authentication. The app requires no third party API keys.
+Open `wrangler.toml` and replace `REPLACE_WITH_YOUR_D1_DATABASE_ID` with the ID from step 2. Keep the binding name `DB`. Choose an unused Worker name in your account if `dayfold-task-notebook-team-diagnosis-innovation` is already in use. Wrangler handles authentication. Email sign-in works without third-party API keys.
 
 ## 4. Apply the schema and deploy
 
 ```sh
 npx wrangler@4 d1 migrations apply dayfold-db --remote
-npx wrangler@4 deploy
+npx wrangler@4 deploy --keep-vars
 ```
 
 Review the database name when Wrangler asks for confirmation. Complete the workers.dev subdomain setup if this is your first Worker. Copy the public **HTTPS** URL printed by deploy. Open it in a private browser window. You should reach the Dayfold sign in page. Open `/health` on the same host to check database connectivity.
+
+### Existing dashboard installations
+
+If the original schema was created manually, avoid re-running the initial migration. The built Worker checks for the extra tables on first use of the list API or health route. It runs the idempotent statements from `0001_notebook.sql` only if needed. Existing accounts, sessions, lists and items stay in place. The previous Worker can run with the added tables present. Keep the existing D1 binding and verify the health endpoint and an existing list after deploying.
+
+### Optional GitHub sign-in
+
+Register a dedicated [GitHub OAuth app](https://github.com/settings/applications/new) with your site as its homepage and the site's origin followed by `/auth/github/callback` as the callback. For this deployment use `https://dayfold-task-notebook-team-diagnosis-innovation.johnlukesinclair.workers.dev/auth/github/callback`.
+
+In the Worker settings add `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` as secrets. Deploy the settings and check **Continue with GitHub** on the sign-in page. For local testing use a separate app registered for the loopback URL and set both environment variables before starting Node. Never commit the values.
+
+Email sign-in remains available with or without these settings. GitHub sign-in checks state and PKCE, requests no repository permissions and identifies accounts by GitHub user ID. Dayfold discards the provider token after fetching the profile. It keeps GitHub and email notebooks separate because email addresses on password accounts are unverified. See [GitHub’s OAuth web flow](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps).
 
 ## 5. Create the judge account on the public app
 

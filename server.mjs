@@ -24,8 +24,11 @@ export async function localServer({filename, port=3000}={}) {
       const options={method,headers};
       if (!["GET","HEAD"].includes(method)) {options.body=incoming;options.duplex="half";}
       const request=new Request("http://"+authority+incoming.url, options);
-      const result=await app.fetch(request,{DB:db,CLIENT_IP:incoming.socket.remoteAddress});
-      outgoing.writeHead(result.status,Object.fromEntries(result.headers));
+      const result=await app.fetch(request,{DB:db, GITHUB_CLIENT_ID:process.env.GITHUB_CLIENT_ID,
+        GITHUB_CLIENT_SECRET:process.env.GITHUB_CLIENT_SECRET, CLIENT_IP:incoming.socket.remoteAddress});
+      const responseHeaders = Object.fromEntries(result.headers);
+      if (result.headers.has("Set-Cookie")) responseHeaders["set-cookie"] = result.headers.getSetCookie();
+      outgoing.writeHead(result.status,responseHeaders);
       outgoing.end(Buffer.from(await result.arrayBuffer()));
     } catch(error){ console.error("Local server error:",error.message); outgoing.writeHead(500); outgoing.end(); }
   });

@@ -4,6 +4,15 @@ Dayfold is a personal task notebook. Sign up with an email address, create a nam
 
 **Source repository** · [JohnLukeSinclair/team_warmup_web_app](https://github.com/JohnLukeSinclair/team_warmup_web_app)
 
+## Using the notebook
+
+* Set an optional due date when adding or editing an item. Open tasks turn overdue after the due date in your local time.
+* Drag the dotted handle within Open or Done. With the handle focused, use Up or Down, or press Enter to open the move buttons. On a phone you can also tap the handle.
+* Filter by All, Open or Done. Clear completed asks for confirmation and cancels if the set of completed tasks changed.
+* To receive a list, choose **My code** and send the code to its owner. To share, choose **Share**, paste the recipient’s code and enter a name you’ll recognise. The recipient sees this list after refreshing. Only the owner can edit it or grant access. Choose **Share** again to revoke access.
+* Use the moon button for dark mode. Dayfold remembers your choice in this browser.
+* GitHub sign-in opens a separate notebook when configured. Keep using email and password to access an existing email account.
+
 ## Judge access
 
 **Live demo** · Open [team_diagnosis_innovation](https://dayfold-task-notebook-team-diagnosis-innovation.johnlukesinclair.workers.dev), choose **Sign in** and use `judge.4795de5f77@example.com` with the password supplied privately. See [HOSTED_JUDGE_ACCOUNT.txt](HOSTED_JUDGE_ACCOUNT.txt) for instructions. No installation is required.
@@ -34,7 +43,9 @@ Open http://127.0.0.1:3000. Press Ctrl+C in the terminal to stop. The local app 
 
 The interface uses HTML, CSS and browser JavaScript. The same request handler runs in a Node.js HTTP server locally and as a Cloudflare Worker in production. The local SQLite database and hosted D1 database use the same SQL schema.
 
-The server stores salted PBKDF2 password hashes and hashes of random session tokens. Sessions last up to seven days. Logging out revokes the current session. The server checks ownership when it reads or changes a list or item. Hosted session cookies use Secure, HttpOnly and SameSite=Lax. Mutating requests require the application origin and JSON content.
+The server stores salted PBKDF2 password hashes and hashes of random session tokens. Sessions last up to seven days. Logging out revokes the current session. The server restricts changes to the owner and permits reads only for the owner and explicitly granted readers. Hosted session cookies use Secure, HttpOnly and SameSite=Lax. List changes and password sign-in require the application origin and JSON content.
+
+GitHub Actions runs the server tests, Worker build and Chromium flows on every push and pull request. See [HOSTING.md](HOSTING.md) for GitHub OAuth setup and upgrades.
 
 ## Known limits
 

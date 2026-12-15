@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { localServer } from "../server.mjs";
@@ -143,4 +143,108 @@ test("Components survive a server restart and the judge fixture works",async t=>
     assert.equal(list.name,"Team handover");assert.equal(list.open,2);assert.equal(list.total,3);
     assert.equal((await c.ok("/api/lists/"+list.id)).items.filter(i=>i.done).length,1);
   } finally {await after.close();}
+});
+
+test("Dates, ordering and clearing survive refresh without changing unrelated tasks",async t=>{
+  const c=client(await setup(t));await c.signup("owner@example.com");
+  const list=await c.ok("/api/lists","POST",{name:"Dates"},201), p="/api/lists/"+list.id, items=p+"/items";
+  for(const due of ["2027-02-29","2020-13-01",false,"tomorrow","0000-01-01"])
+    assert.equal((await c.call(items,"POST",{text:"Test",due})).status,400);
+  const a=await c.ok(items,"POST",{text:"A",due:"2028-02-29"},201);
+  const b=await c.ok(items,"POST",{text:"B"},201);
+  const d=await c.ok(items,"POST",{text:"C"},201);
+  const patch=(i,data)=>c.ok(items+"/"+i.id,"PATCH",data);
+  await patch(d,{target:a.id,side:"before"});
+  await patch(a,{text:"A2"});
+  assert.deepEqual((await c.ok(p)).items.map(i=>[i.text,i.due]),[["C",null],["A2","2028-02-29"],["B",null]]);
+  await patch(d,{target:b.id,side:"after"});
+  await patch(a,{due:null}); await patch(b,{done:true});
+  assert.equal((await c.call(items+"/"+a.id,"PATCH",{target:b.id,side:"before"})).status,409);
+  const snapshot={confirm:true,count:1,completedKey:(await c.ok(p)).completedKey};
+  await patch(b,{done:false}); await patch(d,{done:true});
+  assert.equal((await c.call(items,"DELETE",{})).status,400);
+  assert.equal((await c.call(items,"DELETE",snapshot)).status,409);
+  await patch(b,{done:true});
+  await c.ok(items,"DELETE",{confirm:true,count:2,completedKey:(await c.ok(p)).completedKey});
+  assert.deepEqual((await c.ok(p)).items,[{id:a.id,text:"A2",due:null,done:false}]);
+  assert.equal((await c.ok("/api/lists")).lists[0].open,1);
+});
+
+test("Explicit read access is scoped to one list, cannot be delegated and is revocable",async t=>{
+  const origin=await setup(t), a=client(origin), b=client(origin), c=client(origin);
+  await a.signup("owner@example.com"); await b.signup("reader@example.com"); await c.signup("other@example.com");
+  const {code}=await b.ok("/api/lists"), other=(await c.ok("/api/lists")).code;
+  const p="/api/lists/"+(await a.ok("/api/lists","POST",{name:"Shared"},201)).id;
+  const privatePath="/api/lists/"+(await a.ok("/api/lists","POST",{name:"Private"},201)).id;
+  const i=await a.ok(p+"/items","POST",{text:"A",due:"2040-12-10"},201);
+  await a.ok(p+"/readers","POST",{code,label:"My reader"});
+  assert.equal((await b.ok("/api/lists")).lists.length,1);
+  assert.equal((await b.ok(p)).items[0].due,"2040-12-10");
+  assert.deepEqual((await b.ok(p)).readers,[]);
+  assert.equal((await b.call(privatePath)).status,404);
+  for(const [suffix,method,data] of [["","PATCH",{name:"Renamed"}],["","DELETE",{confirm:true}],
+    ["/items","POST",{text:"Hi"}],["/items","DELETE",{confirm:true,count:1}],
+    ["/items/"+i.id,"PATCH",{done:true}],["/items/"+i.id,"PATCH",{due:null}],
+    ["/items/"+i.id,"PATCH",{target:other,side:"before"}],["/items/"+i.id,"DELETE",{}],
+    ["/readers","POST",{code:other,label:"Third"}],["/readers/"+code,"DELETE",{}]])
+    assert.equal((await b.call(p+suffix,method,data)).status,404);
+  assert.equal((await c.call(p)).status,404);
+  await a.ok(p+"/readers/"+code,"DELETE",{});
+  assert.equal((await b.call(p)).status,404);
+  assert.deepEqual((await b.ok("/api/lists")).lists,[]);
+});
+
+test("GitHub sign-in requires configuration and matching state, and keeps email accounts separate",async t=>{
+  const db=openDatabase(":memory:"); t.after(()=>db.close());
+  const app=createApp(await loadAssets()), origin="https://dayfold.example";
+  const env={DB:db};
+  const run=(path,cookie="")=>app.fetch(new Request(origin+path,{headers:{Cookie:cookie}}),env);
+  assert.equal((await run("/auth/github")).status,404);
+  assert.doesNotMatch(await (await run("/login")).text(),/Continue with GitHub/);
+  Object.assign(env,{GITHUB_CLIENT_ID:"test-id",GITHUB_CLIENT_SECRET:"fixture"});
+  assert.match(await (await run("/login")).text(),/Continue with GitHub/);
+  db.prepare("INSERT INTO accounts VALUES(?,?,?,?,?)").bind("one","someone@example.com","unused","unused",100000).run();
+  const start=await run("/auth/github");
+  const cookie=start.headers.get("set-cookie").split(";")[0];
+  const query=new URL(start.headers.get("location")).searchParams;
+  assert.equal(query.get("code_challenge_method"),"S256");
+  assert.equal(query.get("code_challenge").length,43);
+  const callback="/auth/github/callback?code=stub&state=";
+  const bad=await run(callback+"wrong",cookie);
+  assert.equal(bad.headers.get("location"),"/login?github=failed");
+  assert.equal(db.prepare("SELECT count(*) AS n FROM sessions").first().n,0);
+  const stub=t.mock.method(globalThis,"fetch",async(url,options)=>{
+    if(url==="https://github.com/login/oauth/access_token"){
+      const verifier=options.body.get("code_verifier");
+      const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(verifier));
+      assert.equal(Buffer.from(digest).toString("base64url"),query.get("code_challenge"));
+      return Response.json({access_token:"stub"});
+    }
+    assert.equal(url,"https://api.github.com/user");
+    assert.equal(options.headers.Authorization,"Bearer stub");
+    return Response.json({id:123,email:"someone@example.com"});
+  });
+  const success=await run(callback+query.get("state"),cookie);
+  assert.equal(stub.mock.callCount(),2);
+  assert.equal(success.headers.get("location"),"/");
+  const session=success.headers.getSetCookie().find(c=>c.startsWith("__Host-dayfold="));
+  assert.match(session,/HttpOnly/);
+  assert.equal((await (await run("/api/lists",session.split(";")[0])).json()).email,"GitHub #123");
+  assert.equal(db.prepare("SELECT count(*) AS n FROM accounts").first().n,2);
+});
+
+test("A Worker upgrading the original schema keeps old data and tolerates repeated starts",async t=>{
+  const db=openDatabase(":memory:"); t.after(()=>db.close());
+  db.prepare("DROP TABLE list_readers").run();
+  db.prepare("DROP TABLE item_details").run();
+  db.prepare("INSERT INTO accounts VALUES(?,?,?,?,?)").bind("one","owner@example.com","unused","unused",100000).run();
+  db.prepare("INSERT INTO lists VALUES(?,?,?,?)").bind("list","one","Old list",1).run();
+  db.prepare("INSERT INTO items VALUES(?,?,?,?,?)").bind("task","list","Old task",1,1).run();
+  const migration=await readFile(new URL("../drizzle/0001_notebook.sql",import.meta.url),"utf8");
+  for(let n=0;n<2;n++){
+    const worker=createApp(await loadAssets(),migration.split("--> statement-breakpoint"));
+    assert.equal((await worker.fetch(new Request("https://example.com/health"),{DB:db})).status,200);
+    assert.equal(db.prepare("SELECT text FROM items LEFT JOIN item_details ON id=item_id").first().text,"Old task");
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM list_readers").first().n,0);
+  }
 });

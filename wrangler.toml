@@ -1,7 +1,8 @@
 name = "dayfold-task-notebook-team-diagnosis-innovation"
 main = "dist/server/index.js"
-compatibility_date = "2025-12-01"
+compatibility_date = "2026-12-12"
 workers_dev = true
+keep_vars = true
 
 [build]
 command = "node scripts/build.mjs"

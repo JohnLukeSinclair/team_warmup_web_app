@@ -115,14 +115,106 @@ async function authenticate(request, db, cookie, mode, clientIP) {
   return json({ email }, mode === "signup" ? 201 : 200, { "Set-Cookie": cookie.format(token, lifetime) });
 }
 
+function githubEnabled(env) {
+  return Boolean(env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET);
+}
+
+// GitHub accounts use a stable numeric provider ID in a namespace that cannot
+// be registered as an email. Never merge an unverified password account.
+async function githubAuth(request, env, url, cookie, clientIP) {
+  if (!githubEnabled(env)) throw new ClientError(404, "GitHub sign-in is unavailable.");
+  const callback = url.origin + "/auth/github/callback";
+  const name = cookie.name + "_oauth";
+  const format = (value, age) => cookie.format(value, age).replace(cookie.name + "=", name + "=");
+  if (url.pathname === "/auth/github") {
+    await limit(env.DB, "github:ip:" + clientIP, 60, Date.now());
+    const state = random(32), verifier = random(32);
+    const digest = await crypto.subtle.digest("SHA-256", encoder.encode(verifier));
+    const challenge = btoa(String.fromCharCode(...new Uint8Array(digest)))
+      .replaceAll("+","-").replaceAll("/","_").replace(/=+$/, "");
+    const query = new URLSearchParams({ client_id:env.GITHUB_CLIENT_ID, redirect_uri:callback,
+      state, code_challenge:challenge, code_challenge_method:"S256" });
+    const response = redirect("https://github.com/login/oauth/authorize?" + query);
+    response.headers.append("Set-Cookie",format(state+"."+verifier,600));
+    return response;
+  }
+  const flow = (request.headers.get("Cookie") || "").split(/;\s*/).find(s=>s.startsWith(name+"="))?.split("=")[1];
+  const code = url.searchParams.get("code");
+  const result = redirect("/login?github=failed");
+  result.headers.append("Set-Cookie",format("",0));
+  if (!code || !/^[a-f0-9]{64}\.[a-f0-9]{64}$/.test(flow || "")) return result;
+  const [state, verifier] = flow.split(".");
+  if (!equal(state, url.searchParams.get("state") || "")) return result;
+  let profile;
+  try {
+    const token = await fetch("https://github.com/login/oauth/access_token", {
+      method:"POST", redirect:"error", headers:{Accept:"application/json"},
+      body:new URLSearchParams({client_id:env.GITHUB_CLIENT_ID, client_secret:env.GITHUB_CLIENT_SECRET,
+        code, redirect_uri:callback, code_verifier:verifier})
+    });
+    if (!token.ok) return result;
+    const { access_token } = await token.json();
+    if (!access_token) return result;
+    const info = await fetch("https://api.github.com/user", {redirect:"error",headers:{
+      Accept:"application/vnd.github+json", "User-Agent":"Dayfold", Authorization:"Bearer "+access_token
+    }});
+    if (!info.ok) return result;
+    profile = await info.json();
+  } catch { return result; }
+  if (!Number.isSafeInteger(profile.id) || profile.id <= 0) return result;
+  const key = "GitHub #" + profile.id, now = Date.now(), token = random(32);
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO accounts(id,email,salt,digest,rounds) VALUES(?,?,?,?,?) ON CONFLICT(email) DO NOTHING")
+      .bind(crypto.randomUUID(), key, random(16), random(32), workFactor),
+    env.DB.prepare("DELETE FROM sessions WHERE expires <= ?").bind(now),
+    env.DB.prepare("INSERT INTO sessions(token_hash,user_id,expires) SELECT ?,id,? FROM accounts WHERE email=?")
+      .bind(await hash(token), now+lifetime*1000, key)
+  ]);
+  result.headers.set("Location","/");
+  result.headers.append("Set-Cookie",cookie.format(token,lifetime));
+  return result;
+}
+
+function dueDate(value) {
+  if (value === null || value === "") return null;
+  if (typeof value === "string" && /^\d{4}-\d\d-\d\d$/.test(value) && value >= "0001-01-01") {
+    const date = new Date(value+"T00:00:00Z");
+    if (Number.isFinite(date.valueOf()) && date.toISOString().startsWith(value)) return value;
+  }
+  throw new ClientError(400,"Choose a valid due date.");
+}
+
+const order = "d.position IS NULL, d.position, i.created, i.id";
+const access = "(l.user_id=? OR EXISTS (SELECT 1 FROM list_readers r WHERE r.list_id=l.id AND r.reader_id=?))";
+const missing = () => new ClientError(404, "List or item not found.");
+
+// Rank the current group in one atomic statement. A stale target cannot move
+// an item across lists or toggle its completion status.
+async function moveItem(db, id, userId, itemId, input) {
+  if (!["before","after"].includes(input.side) || typeof input.target !== "string" || input.target === itemId)
+    throw new ClientError(400,"Choose another item to move beside.");
+  const result = await db.prepare(`WITH ranked AS MATERIALIZED (
+      SELECT i.id, row_number() OVER (ORDER BY ${order}) AS n
+      FROM items i JOIN lists l ON l.id=i.list_id LEFT JOIN item_details d ON d.item_id=i.id
+      WHERE l.id=? AND l.user_id=? AND i.done=(SELECT done FROM items WHERE list_id=l.id AND id=?)
+    ), destination AS (SELECT 2*n+? AS slot FROM ranked WHERE id=?)
+    INSERT INTO item_details(item_id,position)
+      SELECT id, row_number() OVER (ORDER BY CASE WHEN id=? THEN slot ELSE 2*n END)
+      FROM ranked CROSS JOIN destination WHERE true
+      ON CONFLICT(item_id) DO UPDATE SET position=excluded.position`)
+    .bind(id,userId,itemId,input.side==="before"?-1:1,input.target,itemId).run();
+  if (!result.meta.changes) throw new ClientError(409,"The list changed. Refresh and try again.");
+  return json({ok:true});
+}
+
 async function listAPI(request, db, user, path) {
   const method = request.method;
   if (path === "/api/lists") {
     if (method === "GET") {
-      const { results } = await db.prepare(`SELECT l.id, l.name, COUNT(i.id) AS total,
+      const { results } = await db.prepare(`SELECT l.id, l.name, l.user_id<>? AS shared, COUNT(i.id) AS total,
         COUNT(CASE WHEN i.done=0 THEN 1 END) AS open FROM lists l LEFT JOIN items i ON i.list_id=l.id
-        WHERE l.user_id=? GROUP BY l.id ORDER BY l.created,l.id`).bind(user.id).all();
-      return json({ email: user.email, lists: results });
+        WHERE ${access} GROUP BY l.id ORDER BY shared,l.created,l.id`).bind(user.id,user.id,user.id).all();
+      return json({ email:user.email, code:user.id, lists:results });
     }
     if (method === "POST") {
       const name = field((await body(request)).name, "a list name", 80), id = crypto.randomUUID();
@@ -130,15 +222,22 @@ async function listAPI(request, db, user, path) {
       return json({ id }, 201);
     }
   }
-  const match = /^\/api\/lists\/([a-f0-9-]{36})(?:\/(items)(?:\/([a-f0-9-]{36}))?)?$/.exec(path);
-  if (!match) throw new ClientError(404, "List or item not found.");
+  const match = /^\/api\/lists\/([a-f0-9-]{36})(?:\/(items|readers)(?:\/([a-f0-9-]{36}))?)?$/.exec(path);
+  if (!match) throw missing();
   const [, id, collection, itemId] = match;
-  const list = await db.prepare("SELECT id,name FROM lists WHERE id=? AND user_id=?").bind(id,user.id).first();
-  if (!list) throw new ClientError(404, "List or item not found.");
-  if (method === "GET" && !collection) {
-    const rows = await db.prepare(`SELECT i.id, i.text, i.done FROM items i JOIN lists l ON l.id=i.list_id
-      WHERE i.list_id=? AND l.user_id=? ORDER BY i.done,i.created,i.id`).bind(id,user.id).all();
-    return json({ ...list, items: rows.results.map(i => ({ ...i, done: Boolean(i.done) })) });
+  const reading = method==="GET" && !collection;
+  const list = await db.prepare(`SELECT l.id,l.name,l.user_id<>? AS shared FROM lists l
+    WHERE l.id=? AND ${reading ? access : "l.user_id=?"}`)
+    .bind(user.id,id,user.id,...(reading ? [user.id] : [])).first();
+  if (!list) throw missing();
+  if (reading) {
+    const rows = await db.prepare(`SELECT i.id, i.text, i.done, d.due FROM items i JOIN lists l ON l.id=i.list_id
+      LEFT JOIN item_details d ON d.item_id=i.id WHERE i.list_id=? AND ${access}
+      ORDER BY i.done,${order}`).bind(id,user.id,user.id).all();
+    const readers = list.shared ? [] : (await db.prepare(
+      "SELECT reader_id AS code, label FROM list_readers WHERE list_id=? ORDER BY label").bind(id).all()).results;
+    const completed = rows.results.filter(i=>i.done).map(i=>i.id).sort().join(",");
+    return json({ ...list, readers, completedKey:completed ? await hash(completed) : null, items:rows.results.map(i=>({...i,done:Boolean(i.done)})) });
   }
   const input = await body(request);
   let statement;
@@ -147,27 +246,76 @@ async function listAPI(request, db, user, path) {
   } else if (!collection && method === "DELETE") {
     if (input.confirm !== true) throw new ClientError(400,"Confirm deletion of this list.");
     statement = db.prepare("DELETE FROM lists WHERE id=? AND user_id=?").bind(id,user.id);
-  } else if (collection && !itemId && method === "POST") {
-    const item = crypto.randomUUID();
-    const result = await db.prepare(`INSERT INTO items(id,list_id,text,created) SELECT ?,id,?,? FROM lists WHERE id=? AND user_id=?`)
-      .bind(item,field(input.text,"item text",300),Date.now(),id,user.id).run();
-    if (!result.meta.changes) throw new ClientError(404,"List or item not found.");
-    return json({ id: item }, 201);
-  } else if (itemId) {
+  } else if (collection === "readers") {
+    if (method==="POST" && !itemId) {
+      const code = field(input.code,"a sharing code",36).toLowerCase();
+      const label = field(input.label,"a name for this reader",60);
+      if (code===user.id) throw new ClientError(400,"Use the other person’s code.");
+      await limit(db,"share:"+user.id,60,Date.now());
+      const result = await db.prepare(`INSERT INTO list_readers(list_id,reader_id,label)
+        SELECT l.id,a.id,? FROM lists l JOIN accounts a ON a.id=? WHERE l.id=? AND l.user_id=?
+        ON CONFLICT(list_id,reader_id) DO UPDATE SET label=excluded.label`).bind(label,code,id,user.id).run();
+      if (!result.meta.changes) throw new ClientError(400,"Check the sharing code and try again.");
+      return json({ok:true});
+    }
+    if (method==="DELETE" && itemId)
+      statement=db.prepare("DELETE FROM list_readers WHERE list_id=? AND reader_id=?").bind(id,itemId);
+  } else if (collection === "items" && !itemId && method === "DELETE") {
+    if (input.confirm!==true || !Number.isSafeInteger(input.count) || input.count<1)
+      throw new ClientError(400,"Confirm clearing completed items.");
+    // Verify the exact set at confirmation and again inside the delete.
+    const completedSQL = "SELECT group_concat(id, ',') AS ids FROM (SELECT id FROM items WHERE list_id=? AND done=1 ORDER BY id)";
+    const {ids} = await db.prepare(completedSQL).bind(id).first();
+    if (!ids || ids.split(",").length!==input.count || await hash(ids)!==input.completedKey)
+      throw new ClientError(409,"Completed items changed. Refresh and try again.");
+    const result = await db.prepare(`DELETE FROM items WHERE list_id=? AND done=1
+      AND list_id IN (SELECT id FROM lists WHERE user_id=?)
+      AND (${completedSQL})=?`).bind(id,user.id,id,ids).run();
+    if (!result.meta.changes) throw new ClientError(409,"Completed items changed. Refresh and try again.");
+    return json({ok:true});
+  } else if (collection === "items" && !itemId && method === "POST") {
+    const item = crypto.randomUUID(), due = dueDate(input.due ?? null);
+    const insert = db.prepare(`INSERT INTO items(id,list_id,text,created) SELECT ?,id,?,? FROM lists WHERE id=? AND user_id=?`)
+      .bind(item,field(input.text,"item text",300),Date.now(),id,user.id);
+    const [result] = await db.batch(due ? [insert,db.prepare("INSERT INTO item_details(item_id,due) VALUES(?,?)").bind(item,due)] : [insert]);
+    if (!result.meta.changes) throw missing();
+    return json({ id:item },201);
+  } else if (collection==="items" && itemId) {
     const scope = " WHERE id=? AND list_id=? AND list_id IN (SELECT id FROM lists WHERE user_id=?)";
-    if (method === "DELETE") statement = db.prepare("DELETE FROM items" + scope).bind(itemId,id,user.id);
-    if (method === "PATCH" && Object.hasOwn(input,"text") && !Object.hasOwn(input,"done")) {
-      statement = db.prepare("UPDATE items SET text=?" + scope).bind(field(input.text,"item text",300),itemId,id,user.id);
-    } else if (method === "PATCH" && typeof input.done === "boolean" && !Object.hasOwn(input,"text")) {
-      statement = db.prepare("UPDATE items SET done=?" + scope).bind(Number(input.done),itemId,id,user.id);
-    } else if (method === "PATCH") throw new ClientError(400,"Supply item text or a completion status.");
+    const args = [itemId,id,user.id];
+    if (method === "DELETE") statement = db.prepare("DELETE FROM items" + scope).bind(...args);
+    if (method === "PATCH") {
+      if (Object.hasOwn(input,"target")) return moveItem(db,id,user.id,itemId,input);
+      const text=Object.hasOwn(input,"text"), due=Object.hasOwn(input,"due");
+      if ((text || due) && !Object.hasOwn(input,"done")) {
+        const updates=[];
+        if (text) updates.push(db.prepare("UPDATE items SET text=?" + scope).bind(field(input.text,"item text",300),...args));
+        if (due) updates.push(db.prepare("INSERT INTO item_details(item_id,due) SELECT id,? FROM items" + scope +
+          " ON CONFLICT(item_id) DO UPDATE SET due=excluded.due").bind(dueDate(input.due),...args));
+        if (!(await db.batch(updates))[0].meta.changes) throw missing();
+        return json({ok:true});
+      }
+      if (typeof input.done!=="boolean" || text || due) throw new ClientError(400,"Supply text, a due date or a completion status.");
+      statement = db.prepare("UPDATE items SET done=?" + scope).bind(Number(input.done),...args);
+    }
   }
   if (!statement) throw new ClientError(405,"This action is unavailable.");
-  if (!(await statement.run()).meta.changes) throw new ClientError(404,"List or item not found.");
-  return json({ ok: true });
+  if (!(await statement.run()).meta.changes) throw missing();
+  return json({ ok:true });
 }
 
-export function createApp(assets) {
+export function createApp(assets, upgrade = []) {
+  // Existing dashboard installations may only have the original schema.
+  // Check once per Worker instance and apply only idempotent additive DDL.
+  let ready = false;
+  async function ensureSchema(db) {
+    if (ready || !upgrade.length) return;
+    const row = await db.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name IN ('item_details','list_readers','reader_lists')").first();
+    if (row.n !== 3) {
+      for (const sql of upgrade) await db.prepare(sql).run();
+    }
+    ready = true;
+  }
   return { async fetch(request, env) {
     const url = new URL(request.url);
     const path = url.pathname;
@@ -178,14 +326,18 @@ export function createApp(assets) {
         url.protocol = "https:";
         return Response.redirect(url.href, 308);
       }
+      const clientIP = env.CLIENT_IP || request.headers.get("CF-Connecting-IP") || "local";
       const asset = assets[path];
       if (asset && Object.hasOwn(assets,path) && request.method === "GET") {
         response = new Response(asset.text, { headers: { "Content-Type": asset.type } });
       } else if (path === "/health" && request.method === "GET") {
+        await ensureSchema(env.DB);
         await env.DB.prepare("SELECT id FROM accounts LIMIT 1").first();
         response = json({ ok: true });
+      } else if (request.method==="GET" && ["/auth/github","/auth/github/callback"].includes(path)) {
+        response = await githubAuth(request,env,url,cookie,clientIP);
       } else if (request.method === "POST" && ["/api/login","/api/signup"].includes(path)) {
-        response = await authenticate(request,env.DB,cookie,path.slice(5),env.CLIENT_IP || request.headers.get("CF-Connecting-IP") || "local");
+        response = await authenticate(request,env.DB,cookie,path.slice(5),clientIP);
       } else {
         const user = await session(request,env.DB,cookie);
         if (path.startsWith("/api/")) {
@@ -194,10 +346,13 @@ export function createApp(assets) {
             await body(request);
             await env.DB.prepare("DELETE FROM sessions WHERE token_hash=?").bind(user.token_hash).run();
             response = json({ ok:true },200,{ "Set-Cookie":cookie.format("",0) });
-          } else response = await listAPI(request,env.DB,user,path);
+          } else {
+            await ensureSchema(env.DB);
+            response = await listAPI(request,env.DB,user,path);
+          }
         } else if (request.method !== "GET") throw new ClientError(405,"This action is unavailable.");
         else if (["/login","/signup"].includes(path)) {
-          response = user ? redirect("/") : new Response(assets.authHTML.text,{headers:{"Content-Type":"text/html; charset=utf-8"}});
+          response = user ? redirect("/") : new Response(assets.authHTML.text.replace("<!--github-->", githubEnabled(env) ? '<a class="secondary github" href="/auth/github">Continue with GitHub</a><p class="hint">GitHub opens a separate notebook from email sign-in.</p>' : ""),{headers:{"Content-Type":"text/html; charset=utf-8"}});
         } else if (!user) response = redirect("/login");
         else if (path === "/" || /^\/lists\/[a-f0-9-]{36}$/.test(path)) {
           response = new Response(assets.appHTML.text,{headers:{"Content-Type":"text/html; charset=utf-8"}});
@@ -209,7 +364,7 @@ export function createApp(assets) {
     }
     response.headers.set("Cache-Control","no-store");
     response.headers.set("X-Content-Type-Options","nosniff");
-    response.headers.set("Referrer-Policy","same-origin");
+    response.headers.set("Referrer-Policy","no-referrer");
     response.headers.set("Content-Security-Policy","default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
     if (url.protocol === "https:") response.headers.set("Strict-Transport-Security","max-age=31536000");
     return response;
