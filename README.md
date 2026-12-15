@@ -6,7 +6,7 @@ Dayfold is a personal task notebook. Sign up with an email address, create a nam
 
 ## Judge access
 
-**Live demo** · Open [team_diagnosis_innovation](https://dayfold-task-notebook.johnlukesinclair.workers.dev), choose **Sign in** and use `judge.4795de5f77@example.com` with the password supplied privately. See [HOSTED_JUDGE_ACCOUNT.txt](HOSTED_JUDGE_ACCOUNT.txt) for instructions. No installation is required.
+**Live demo** · Open [team_diagnosis_innovation](https://team-diagnosis-innovation.johnlukesinclair.workers.dev), choose **Sign in** and use `judge.4795de5f77@example.com` with the password supplied privately. See [HOSTED_JUDGE_ACCOUNT.txt](HOSTED_JUDGE_ACCOUNT.txt) for instructions. No installation is required.
 
 **Local demo** · The original ZIP includes a sample database. Use `judge.e083a82235@example.com` with the password supplied privately. See [JUDGE_ACCOUNT.txt](JUDGE_ACCOUNT.txt) for instructions. A fresh clone requires the setup below.
 
