@@ -214,8 +214,14 @@ test("GitHub sign-in requires configuration and matching state, and keeps email 
   assert.equal(bad.headers.get("location"),"/login?github=failed");
   assert.equal(db.prepare("SELECT count(*) AS n FROM sessions").first().n,0);
   const stub=t.mock.method(globalThis,"fetch",async(url,options)=>{
+    assert.equal(options.redirect,"manual");
     if(url==="https://github.com/login/oauth/access_token"){
-      const verifier=options.body.get("code_verifier");
+      assert.equal(options.headers["Content-Type"],"application/x-www-form-urlencoded");
+      assert.equal(typeof options.body,"string");
+      const form=new URLSearchParams(options.body);
+      assert.equal(form.get("redirect_uri"),origin+"/auth/github/callback");
+      assert.equal(form.get("client_secret"),env.GITHUB_CLIENT_SECRET);
+      const verifier=form.get("code_verifier");
       const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(verifier));
       assert.equal(Buffer.from(digest).toString("base64url"),query.get("code_challenge"));
       return Response.json({access_token:"stub"});
@@ -231,6 +237,28 @@ test("GitHub sign-in requires configuration and matching state, and keeps email 
   assert.match(session,/HttpOnly/);
   assert.equal((await (await run("/api/lists",session.split(";")[0])).json()).email,"GitHub #123");
   assert.equal(db.prepare("SELECT count(*) AS n FROM accounts").first().n,2);
+});
+
+test("GitHub sign-in stops at provider redirects without starting a session",async t=>{
+  const db=openDatabase(":memory:"); t.after(()=>db.close());
+  const app=createApp(await loadAssets()), origin="https://dayfold.example";
+  const env={DB:db,GITHUB_CLIENT_ID:"test-id",GITHUB_CLIENT_SECRET:"fixture"};
+  let redirectAt, calls;
+  t.mock.method(globalThis,"fetch",async(url,options)=>{
+    calls++;
+    assert.equal(options.redirect,"manual");
+    return calls===redirectAt ? Response.redirect("https://example.org/",302) : Response.json({access_token:"stub"});
+  });
+  for(redirectAt of [1,2]){
+    calls=0;
+    const start=await app.fetch(new Request(origin+"/auth/github"),env);
+    const cookie=start.headers.get("set-cookie").split(";")[0];
+    const state=new URL(start.headers.get("location")).searchParams.get("state");
+    const result=await app.fetch(new Request(origin+"/auth/github/callback?code=stub&state="+state,{headers:{Cookie:cookie}}),env);
+    assert.equal(result.headers.get("location"),"/login?github=failed");
+    assert.equal(calls,redirectAt);
+    assert.equal(db.prepare("SELECT count(*) AS n FROM sessions").first().n,0);
+  }
 });
 
 test("A Worker upgrading the original schema keeps old data and tolerates repeated starts",async t=>{

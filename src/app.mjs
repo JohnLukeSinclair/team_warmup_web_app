@@ -147,15 +147,19 @@ async function githubAuth(request, env, url, cookie, clientIP) {
   if (!equal(state, url.searchParams.get("state") || "")) return result;
   let profile;
   try {
+    // This Worker uses a compatibility date before redirect: "error" support.
+    // Never forward credentials to redirects. Both requests reject non-2xx responses.
     const token = await fetch("https://github.com/login/oauth/access_token", {
-      method:"POST", redirect:"error", headers:{Accept:"application/json"},
+      method:"POST", redirect:"manual", headers:{
+        Accept:"application/json", "Content-Type":"application/x-www-form-urlencoded", "User-Agent":"Dayfold"
+      },
       body:new URLSearchParams({client_id:env.GITHUB_CLIENT_ID, client_secret:env.GITHUB_CLIENT_SECRET,
-        code, redirect_uri:callback, code_verifier:verifier})
+        code, redirect_uri:callback, code_verifier:verifier}).toString()
     });
     if (!token.ok) return result;
     const { access_token } = await token.json();
     if (!access_token) return result;
-    const info = await fetch("https://api.github.com/user", {redirect:"error",headers:{
+    const info = await fetch("https://api.github.com/user", {redirect:"manual",headers:{
       Accept:"application/vnd.github+json", "User-Agent":"Dayfold", Authorization:"Bearer "+access_token
     }});
     if (!info.ok) return result;
