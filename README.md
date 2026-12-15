@@ -4,9 +4,15 @@ Dayfold is a personal task notebook. Sign up with an email address, create a nam
 
 **Source repository** · [JohnLukeSinclair/team_warmup_web_app](https://github.com/JohnLukeSinclair/team_warmup_web_app)
 
-**Live app** · [Open Dayfold](https://dayfold-task-notebook.johnlukesinclair.workers.dev)
+## Judge access
 
-Dayfold runs on Cloudflare Workers with a D1 database. In the private ZIP, `HOSTED_JUDGE_ACCOUNT.txt` opens the public demo and `JUDGE_ACCOUNT.txt` opens the local demo. Both include a **Team handover** list with two open items and one completed item.
+**Live demo** · Open [team_diagnosis_innovation](https://dayfold-task-notebook.johnlukesinclair.workers.dev), choose **Sign in** and use `judge.4795de5f77@example.com` with the password supplied privately. See [HOSTED_JUDGE_ACCOUNT.txt](HOSTED_JUDGE_ACCOUNT.txt) for instructions. No installation is required.
+
+**Local demo** · The original ZIP includes a sample database. Use `judge.e083a82235@example.com` with the password supplied privately. See [JUDGE_ACCOUNT.txt](JUDGE_ACCOUNT.txt) for instructions. A fresh clone requires the setup below.
+
+Open **Team handover**. The sample list starts with two open items and one completed item. Tick an open item, check that the open count drops to one, then reopen the item to restore the list. Sign out when finished.
+
+The hosted and local accounts have separate passwords. Judges receive them privately.
 
 ## Run locally
 
@@ -16,7 +22,7 @@ Install Node.js 24 LTS. Extract the ZIP and open a terminal in the folder contai
 node server.mjs
 ```
 
-Open http://127.0.0.1:3000. Press Ctrl+C in the terminal to stop. The local app uses Node's built in SQLite support and requires no package installation. Data persists in `data/dayfold.sqlite`. A new clone starts with an empty database. The private ZIP includes a prepared judge account with two open items and one completed item.
+Open http://127.0.0.1:3000. Press Ctrl+C in the terminal to stop. The local app uses Node's built in SQLite support and requires no package installation. Data persists in `data/dayfold.sqlite`. For a fresh clone, keep the server running and run `node scripts/seed-judge.mjs` in a second terminal at the repository root. Sign in with the credentials it prints.
 
 ## Test and host
 

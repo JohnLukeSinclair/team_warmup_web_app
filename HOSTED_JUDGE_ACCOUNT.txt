@@ -1,0 +1,12 @@
+Dayfold | team_diagnosis_innovation | Hosted judge account
+
+Open https://dayfold-task-notebook.johnlukesinclair.workers.dev
+Choose Sign in and enter the details below.
+
+Email: judge.4795de5f77@example.com
+Use the password from the private judge handout.
+
+Open Team handover. The sample list starts with two open items and one completed item.
+Please restore any changes before signing out.
+
+For local testing, see JUDGE_ACCOUNT.txt. Keep both files private.

@@ -2,9 +2,9 @@
 
 You need a Cloudflare account with Workers and D1 access, Node.js 24 LTS with npm, and the source folder. Run the commands from the folder containing `package.json`. Keep the Worker and its D1 database active throughout judging.
 
-The team deployment is live. The initial production release was published in the Cloudflare dashboard. The repository includes its Worker and database settings in `wrangler.toml`. [Open Dayfold](https://dayfold-task-notebook.johnlukesinclair.workers.dev)
+The team deployment is live. The initial production release was published in the Cloudflare dashboard. The repository includes its Worker and database settings in `wrangler.toml`. [team_diagnosis_innovation](https://dayfold-task-notebook.johnlukesinclair.workers.dev)
 
-**To update the existing team deployment**, complete step 1, run `npx wrangler@4 login` with the team Cloudflare account and continue at step 4. The initial SQL migration has already been applied. The hosted judge credentials are in `HOSTED_JUDGE_ACCOUNT.txt` in the private ZIP.
+**To update the existing team deployment**, complete step 1, run `npx wrangler@4 login` with the team Cloudflare account and continue at step 4. The initial SQL migration has already been applied. For the hosted judge instructions, see [HOSTED_JUDGE_ACCOUNT.txt](HOSTED_JUDGE_ACCOUNT.txt) in this private repository.
 
 **To deploy to a separate account**, follow all the steps below in your own checkout.
 

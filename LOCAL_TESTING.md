@@ -5,7 +5,7 @@
 1. Install Node.js 24 LTS and confirm `node --version` begins with `v24.`.
 2. Extract the whole ZIP. Open a terminal in the folder containing `server.mjs` and run `node server.mjs`. Keep that terminal open.
 3. Open http://127.0.0.1:3000 in a browser. Use the same address consistently during testing.
-4. For the private ZIP, use the email and password in `JUDGE_ACCOUNT.txt` next to the source folder. The **Team handover** list starts with two open items and one done item.
+4. For the private ZIP, use the password supplied privately and the email in [JUDGE_ACCOUNT.txt](JUDGE_ACCOUNT.txt). The **Team handover** list starts with two open items and one done item.
 5. In a fresh Git clone, open a second terminal in the same folder and run `node scripts/seed-judge.mjs` while the app is running. It prints new judge credentials against that server.
 
 If port 3000 is occupied, use `$env:PORT = '3001'` in PowerShell or `export PORT=3001` in a Unix shell before starting the server. Open the new port and pass its full origin to the seed command. The local database lives in `data/dayfold.sqlite`. Run from the same directory each time.
@@ -45,4 +45,4 @@ On a Linux machine missing Chromium system libraries, use `npx playwright instal
 | Sign out | Sign out and reopen a saved list URL. | The browser returns to sign in. |
 | Phone and keyboard | Use a 360 pixel viewport. Use Tab, Enter, Space and Escape on forms, checkboxes and dialogs. | Controls remain usable and focus is visible. |
 
-For a final check of the hosted app, repeat the same steps using its public URL and hosted judge credentials.
+For a final check of the hosted app, repeat the same steps using its public URL and [hosted judge instructions](HOSTED_JUDGE_ACCOUNT.txt).

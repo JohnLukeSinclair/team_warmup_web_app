@@ -1,0 +1,17 @@
+Dayfold | team_diagnosis_innovation | Local judge account
+
+Use the sample database in the original Dayfold ZIP. Extract the ZIP, open
+a terminal in the folder containing server.mjs and run node server.mjs.
+Open http://127.0.0.1:3000 and sign in.
+
+Email: judge.e083a82235@example.com
+Use the password from the private judge handout.
+
+Team handover starts with two open items and one completed item.
+
+A fresh Git clone starts empty. With the server running, open a second
+terminal in the same folder and run node scripts/seed-judge.mjs.
+Use the new credentials printed in that terminal.
+
+For the live app at https://dayfold-task-notebook.johnlukesinclair.workers.dev
+use HOSTED_JUDGE_ACCOUNT.txt. Keep both files private.
