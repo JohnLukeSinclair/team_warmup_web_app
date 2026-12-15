@@ -1,6 +1,6 @@
 Dayfold | team_diagnosis_innovation | Hosted judge account
 
-Open https://team-diagnosis-innovation.johnlukesinclair.workers.dev
+Open https://dayfold-task-notebook-team-diagnosis-innovation.johnlukesinclair.workers.dev
 Choose Sign in and enter the details below.
 
 Email: judge.4795de5f77@example.com

@@ -13,5 +13,5 @@ A fresh Git clone starts empty. With the server running, open a second
 terminal in the same folder and run node scripts/seed-judge.mjs.
 Use the new credentials printed in that terminal.
 
-For the live app at https://team-diagnosis-innovation.johnlukesinclair.workers.dev
+For the live app at https://dayfold-task-notebook-team-diagnosis-innovation.johnlukesinclair.workers.dev
 use HOSTED_JUDGE_ACCOUNT.txt. Keep both files private.

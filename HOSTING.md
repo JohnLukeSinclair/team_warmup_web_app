@@ -2,7 +2,7 @@
 
 You need a Cloudflare account with Workers and D1 access, Node.js 24 LTS with npm, and the source folder. Run the commands from the folder containing `package.json`. Keep the Worker and its D1 database active throughout judging.
 
-The team deployment is live. The initial production release was published in the Cloudflare dashboard. The repository includes its Worker and database settings in `wrangler.toml`. [team_diagnosis_innovation](https://team-diagnosis-innovation.johnlukesinclair.workers.dev)
+The team deployment is live. The initial production release was published in the Cloudflare dashboard. The repository includes its Worker and database settings in `wrangler.toml`. [team_diagnosis_innovation](https://dayfold-task-notebook-team-diagnosis-innovation.johnlukesinclair.workers.dev)
 
 **To update the existing team deployment**, complete step 1, run `npx wrangler@4 login` with the team Cloudflare account and continue at step 4. The initial SQL migration has already been applied. For the hosted judge instructions, see [HOSTED_JUDGE_ACCOUNT.txt](HOSTED_JUDGE_ACCOUNT.txt) in this private repository.
 
@@ -40,7 +40,7 @@ On macOS or Linux run:
 cp wrangler.example.toml wrangler.toml
 ```
 
-Open `wrangler.toml` and replace `REPLACE_WITH_YOUR_D1_DATABASE_ID` with the ID from step 2. Keep the binding name `DB`. Choose an unused Worker name in your account if `team-diagnosis-innovation` is already in use. Wrangler handles authentication. The app requires no third party API keys.
+Open `wrangler.toml` and replace `REPLACE_WITH_YOUR_D1_DATABASE_ID` with the ID from step 2. Keep the binding name `DB`. Choose an unused Worker name in your account if `dayfold-task-notebook-team-diagnosis-innovation` is already in use. Wrangler handles authentication. The app requires no third party API keys.
 
 ## 4. Apply the schema and deploy
 
