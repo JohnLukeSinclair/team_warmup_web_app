@@ -13,15 +13,21 @@ Dayfold is a personal task notebook. Sign up with an email address, create a nam
 * Use the moon button for dark mode. Dayfold remembers your choice in this browser.
 * GitHub sign-in opens a separate notebook when configured. Keep using email and password to access an existing email account.
 
-## Judge access
+## Disposable test account
 
-**Live demo** · Open [team_diagnosis_innovation](https://dayfold-task-notebook-team-diagnosis-innovation.johnlukesinclair.workers.dev), choose **Sign in** and use `judge.4795de5f77@example.com` with the password supplied privately. See [HOSTED_JUDGE_ACCOUNT.txt](HOSTED_JUDGE_ACCOUNT.txt) for instructions. No installation is required.
+Open [Dayfold](https://dayfold-task-notebook-team-diagnosis-innovation.johnlukesinclair.workers.dev) and choose **Sign in**. No installation is required.
 
-**Local demo** · The original ZIP includes a sample database. Use `judge.e083a82235@example.com` with the password supplied privately. See [JUDGE_ACCOUNT.txt](JUDGE_ACCOUNT.txt) for instructions. A fresh clone requires the setup below.
+**Email** `judge.4795de5f77@example.com`
+
+**Password** Use the private copy of `HOSTED_JUDGE_ACCOUNT.txt` supplied by the team. The public repository copy contains instructions only.
+
+This demo account is shared. Use sample data only.
 
 Open **Team handover**. The sample list starts with two open items and one completed item. Tick an open item, check that the open count drops to one, then reopen the item to restore the list. Sign out when finished.
 
-The hosted and local accounts have separate passwords. Judges receive them privately.
+## Local demo
+
+The original ZIP includes a sample database. Use `judge.e083a82235@example.com` with the local password supplied privately. See [JUDGE_ACCOUNT.txt](JUDGE_ACCOUNT.txt) for instructions. A fresh clone requires the setup below.
 
 ## Run locally
 
